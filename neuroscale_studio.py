@@ -425,7 +425,7 @@ def extract_audio_peaks(ffmpeg, path, should_cancel=None):
 # =============================================================================
 # Cadena de calidad de imagen (posterior a la IA)
 # =============================================================================
-DENOISE_LEVELS = {"Off": None, "Suave": (3, 3), "Medio": (6, 6)}
+DENOISE_LEVELS = {"Off": None, "Suave": (3, 3, 5, 15), "Medio": (6, 6, 7, 21)}  # (h, hColor, plantilla, busqueda)
 STAB_PARAMS = {"Off": None, "Suave": (0.40, 4, 14), "Medio": (0.55, 6, 20)}  # (alpha, umbral0, umbral1)
 
 
@@ -835,7 +835,7 @@ class RenderJob:
                         frame = np.frombuffer(buf, dtype=np.uint8).reshape(self.in_h, self.in_w, 3)
                         raw = frame.copy() if idx == sample_idx else None
                         if dn:
-                            frame = cv2.fastNlMeansDenoisingColored(frame, None, dn[0], dn[1], 7, 21)
+                            frame = cv2.fastNlMeansDenoisingColored(frame, None, dn[0], dn[1], dn[2], dn[3])
                         if not self._put(q_in, (frame, raw)):
                             return
                         idx += 1
@@ -1032,7 +1032,7 @@ class PreviewPane(tk.Canvas):
     def __init__(self, parent, placeholder="", **kw):
         super().__init__(parent, bg=C_PREVIEW, highlightthickness=0, bd=0, width=180, height=120, **kw)
         self.placeholder = placeholder
-        self.frame = None
+        self.img_bgr = None
         self.caption = ""
         self._photo = None
         self._job = None
@@ -1047,12 +1047,12 @@ class PreviewPane(tk.Canvas):
         self._job = self.after(60, self._draw)
 
     def show(self, frame, caption=""):
-        self.frame = frame
+        self.img_bgr = frame
         self.caption = caption
         self._draw()
 
     def clear(self, text=None):
-        self.frame = None
+        self.img_bgr = None
         if text is not None:
             self.placeholder = text
         self._draw()
@@ -1063,14 +1063,14 @@ class PreviewPane(tk.Canvas):
         w, h = self.winfo_width(), self.winfo_height()
         if w < 12 or h < 12:
             return
-        if self.frame is None:
+        if self.img_bgr is None:
             self.create_text(w // 2, h // 2, text=self.placeholder, fill=C_DIM, font=(FONT_FAMILY, 11),
                              width=max(60, w - 30), justify="center")
             return
-        fh, fw = self.frame.shape[:2]
+        fh, fw = self.img_bgr.shape[:2]
         s = min((w - 8) / fw, (h - 8) / fh, 2.0)
         dw, dh = max(1, int(fw * s)), max(1, int(fh * s))
-        img = cv2.resize(self.frame, (dw, dh), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
+        img = cv2.resize(self.img_bgr, (dw, dh), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
         self._photo = tk.PhotoImage(data=png_b64(img))
         self.create_image(w // 2, h // 2, image=self._photo)
         if self.caption:
@@ -1232,14 +1232,14 @@ class TimelineCanvas(tk.Canvas):
         self.y_range = self.y_audio + self.audio_h + g
         self.total_h = self.y_range + self.range_h + g
 
-    def _w(self):
+    def _tw(self):
         return max(50, self.winfo_width() - 2 * self.pad)
 
     def x_of(self, f):
-        return self.pad + (f - self.vs) / max(1e-9, (self.ve - self.vs)) * self._w()
+        return self.pad + (f - self.vs) / max(1e-9, (self.ve - self.vs)) * self._tw()
 
     def f_of(self, x):
-        return self.vs + (x - self.pad) / self._w() * (self.ve - self.vs)
+        return self.vs + (x - self.pad) / self._tw() * (self.ve - self.vs)
 
     def _min_span(self):
         return max(10.0, min(float(self.total), self.fps * 1.0))
@@ -1336,7 +1336,7 @@ class TimelineCanvas(tk.Canvas):
     def _thumb_params(self):
         th = max(8, self.video_h - 4)
         tw = max(8, int(th * self.aspect))
-        count = max(1, int(round(self._w() / tw)))
+        count = max(1, int(round(self._tw() / tw)))
         return th, tw, count
 
     def _quant(self):
@@ -1421,7 +1421,7 @@ class TimelineCanvas(tk.Canvas):
         k = self.k
         self.create_rectangle(0, 0, width, self.ruler_h, fill="#141922", outline="", tags="static")
         span_s = (self.ve - self.vs) / self.fps
-        raw = (90 * k) * span_s / self._w()
+        raw = (90 * k) * span_s / self._tw()
         steps = (0.04, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200)
         step = next((s for s in steps if s >= raw), steps[-1])
         decimals = 2 if step < 0.1 else (1 if step < 1 else 0)
@@ -1468,10 +1468,10 @@ class TimelineCanvas(tk.Canvas):
         self.create_rectangle(pad, ya, W - pad, ya + self.audio_h, fill=C_TL_TRACK, outline=C_LINE, tags="static")
         mid = ya + self.audio_h / 2
         if self.audio_state == "ok" and self.audio is not None:
-            n = max(2, int(self._w() / 2))
+            n = max(2, int(self._tw() / 2))
             peaks = self.audio.columns(self.vs / self.fps, self.ve / self.fps, n)
             amp = self.audio_h / 2 - 4 * k
-            xs = np.linspace(pad, pad + self._w(), n)
+            xs = np.linspace(pad, pad + self._tw(), n)
             h = np.maximum(peaks * amp, 1.0)
             self._wave = (xs, h, mid)
             pts = np.concatenate([np.column_stack([xs, mid - h]), np.column_stack([xs[::-1], mid + h[::-1]])])
@@ -1649,7 +1649,7 @@ class TimelineCanvas(tk.Canvas):
         if self._pan is None or self.total <= 0:
             return
         span = self.ve - self.vs
-        self.vs = self._pan[1] - (e.x - self._pan[0]) / self._w() * span
+        self.vs = self._pan[1] - (e.x - self._pan[0]) / self._tw() * span
         self.ve = self.vs + span
         self._clamp_view()
         self.redraw()
@@ -1666,8 +1666,8 @@ class ComparisonWindow(ctk.CTkToplevel):
         self.minsize(760, 560)
         self.configure(fg_color=C_BG)
         self.base, self.ai = base_img, ai_img
-        self.h, self.w = ai_img.shape[:2]
-        self.cx, self.cy = self.w // 2, self.h // 2
+        self.ih, self.iw = ai_img.shape[:2]
+        self.cx, self.cy = self.iw // 2, self.ih // 2
         self.ratio = 0.5
         self._photo = None
         self._drag = None
@@ -1676,7 +1676,7 @@ class ComparisonWindow(ctk.CTkToplevel):
         self._job = None
         self.var_zoom = ctk.BooleanVar(value=False)
 
-        ctk.CTkLabel(self, text=f"Comparación a resolución real de salida  ({self.w} x {self.h})",
+        ctk.CTkLabel(self, text=f"Comparación a resolución real de salida  ({self.iw} x {self.ih})",
                      font=F(15, True), text_color=C_TEXT).pack(pady=(12, 0))
         ctk.CTkLabel(self, text="Izquierda: original estirado (bicúbico, lo que haría un editor normal)   |   Derecha: IA",
                      font=F(11), text_color=C_DIM).pack(pady=(0, 6))
@@ -1733,14 +1733,14 @@ class ComparisonWindow(ctk.CTkToplevel):
         if cw < 40 or ch < 40:
             return
         if not self.var_zoom.get():
-            s = min(cw / self.w, ch / self.h, 1.0)
-            dw, dh = max(1, int(self.w * s)), max(1, int(self.h * s))
+            s = min(cw / self.iw, ch / self.ih, 1.0)
+            dw, dh = max(1, int(self.iw * s)), max(1, int(self.ih * s))
             a = cv2.resize(self.base, (dw, dh), interpolation=cv2.INTER_AREA)
             b = cv2.resize(self.ai, (dw, dh), interpolation=cv2.INTER_AREA)
         else:
-            dw, dh = min(cw, self.w), min(ch, self.h)
-            x0 = int(min(max(self.cx - dw // 2, 0), self.w - dw))
-            y0 = int(min(max(self.cy - dh // 2, 0), self.h - dh))
+            dw, dh = min(cw, self.iw), min(ch, self.ih)
+            x0 = int(min(max(self.cx - dw // 2, 0), self.iw - dw))
+            y0 = int(min(max(self.cy - dh // 2, 0), self.ih - dh))
             self.cx, self.cy = x0 + dw // 2, y0 + dh // 2
             a = self.base[y0:y0 + dh, x0:x0 + dw].copy()
             b = self.ai[y0:y0 + dh, x0:x0 + dw].copy()
@@ -2119,67 +2119,86 @@ class RTXVideoUpscalerApp(ctk.CTk):
 
     def build_tab_timeline(self):
         tab = self.tab_timeline
-        tab.grid_columnconfigure(0, weight=1)
+        tab.grid_columnconfigure(0, weight=3)
+        tab.grid_columnconfigure(1, weight=2, minsize=520)
         tab.grid_rowconfigure(0, weight=1)
 
-        prev_card = ctk.CTkFrame(tab, fg_color=C_CARD, corner_radius=10)
-        prev_card.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
-        prev_card.grid_columnconfigure(0, weight=1)
-        prev_card.grid_rowconfigure(0, weight=1)
-        self.pane_tl = PreviewPane(prev_card, placeholder="Carga un video en la pestaña Render para usar el timeline")
-        self.pane_tl.grid(row=0, column=0, sticky="nsew", padx=10, pady=(10, 4))
-        self.lbl_tl_time = ctk.CTkLabel(prev_card, text="--", font=F(13, True), text_color=C_PLAY)
-        self.lbl_tl_time.grid(row=1, column=0, pady=(0, 8))
-
-        trans = ctk.CTkFrame(tab, fg_color=C_CARD, corner_radius=10)
-        trans.grid(row=1, column=0, sticky="ew", pady=(0, 8))
-        inner = ctk.CTkFrame(trans, fg_color="transparent")
-        inner.pack(pady=8)
-        self.btn_goto_in = self.btn(inner, "|◀ IN", self.goto_in, "secondary", width=64, height=30)
-        self.btn_m1s = self.btn(inner, "-1 s", lambda: self.step_playhead(-self.video_fps), "secondary", width=52, height=30)
-        self.btn_m1f = self.btn(inner, "◀ 1f", lambda: self.step_playhead(-1), "secondary", width=58, height=30)
-        self.btn_play = self.btn(inner, "▶  Reproducir", self.toggle_play, "primary", width=130, height=30)
-        self.btn_p1f = self.btn(inner, "1f ▶", lambda: self.step_playhead(1), "secondary", width=58, height=30)
-        self.btn_p1s = self.btn(inner, "+1 s", lambda: self.step_playhead(self.video_fps), "secondary", width=52, height=30)
-        self.btn_goto_out = self.btn(inner, "OUT ▶|", self.goto_out, "secondary", width=70, height=30)
+        # ---- izquierda: visor grande con transporte (estilo Premiere)
+        viewer = ctk.CTkFrame(tab, fg_color=C_CARD, corner_radius=10)
+        viewer.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        viewer.grid_columnconfigure(0, weight=1)
+        viewer.grid_rowconfigure(1, weight=1)
+        ctk.CTkLabel(viewer, text="Visor", font=F(13, True), text_color=C_TEXT).grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 2))
+        self.pane_tl = PreviewPane(viewer, placeholder="Carga un video en la pestaña Render para usar el timeline")
+        self.pane_tl.grid(row=1, column=0, sticky="nsew", padx=10, pady=4)
+        self.lbl_tl_time = ctk.CTkLabel(viewer, text="--", font=F(13, True), text_color=C_PLAY)
+        self.lbl_tl_time.grid(row=2, column=0, pady=(2, 4))
+        trans = ctk.CTkFrame(viewer, fg_color="transparent")
+        trans.grid(row=3, column=0, pady=(0, 12))
+        self.btn_goto_in = self.btn(trans, "|◀ IN", self.goto_in, "secondary", width=64, height=30)
+        self.btn_m1s = self.btn(trans, "-1 s", lambda: self.step_playhead(-self.video_fps), "secondary", width=52, height=30)
+        self.btn_m1f = self.btn(trans, "◀ 1f", lambda: self.step_playhead(-1), "secondary", width=58, height=30)
+        self.btn_play = self.btn(trans, "▶  Reproducir", self.toggle_play, "primary", width=130, height=30)
+        self.btn_p1f = self.btn(trans, "1f ▶", lambda: self.step_playhead(1), "secondary", width=58, height=30)
+        self.btn_p1s = self.btn(trans, "+1 s", lambda: self.step_playhead(self.video_fps), "secondary", width=52, height=30)
+        self.btn_goto_out = self.btn(trans, "OUT ▶|", self.goto_out, "secondary", width=70, height=30)
         for w in (self.btn_goto_in, self.btn_m1s, self.btn_m1f, self.btn_play, self.btn_p1f, self.btn_p1s,
                   self.btn_goto_out):
             w.pack(side="left", padx=3)
 
-        tl_card = ctk.CTkFrame(tab, fg_color=C_CARD, corner_radius=10)
-        tl_card.grid(row=2, column=0, sticky="ew")
-        tl_card.grid_columnconfigure(0, weight=1)
-        self.timeline = TimelineCanvas(tl_card, on_seek=self.on_tl_seek, on_marks=self.on_tl_marks)
-        self.timeline.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
-        self.lbl_tl_hint = ctk.CTkLabel(
-            tl_card, text="Clic: mover posición  ·  Arrastra las banderas IN / OUT  ·  Rueda: zoom  ·  "
-                          "Shift+rueda o clic derecho: desplazar  ·  Espacio: reproducir  ·  I / O: marcar",
-            font=F(10), text_color=C_DIM)
-        self.lbl_tl_hint.grid(row=1, column=0, pady=(0, 4))
+        # ---- derecha: timeline y opciones
+        right = ctk.CTkFrame(tab, fg_color="transparent")
+        right.grid(row=0, column=1, sticky="nsew")
+        right.grid_columnconfigure(0, weight=1)
 
-        ctrl = ctk.CTkFrame(tl_card, fg_color="transparent")
-        ctrl.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 10))
-        ctrl.grid_columnconfigure(3, weight=1)
-        self.btn_set_in = self.btn(ctrl, "Marcar IN  [ I ]", self.set_mark_in, "secondary", width=120, height=30)
+        tl_card = ctk.CTkFrame(right, fg_color=C_CARD, corner_radius=10)
+        tl_card.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        tl_card.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(tl_card, text="Línea de tiempo", font=F(13, True), text_color=C_TEXT).grid(
+            row=0, column=0, sticky="w", padx=14, pady=(10, 4))
+        self.timeline = TimelineCanvas(tl_card, on_seek=self.on_tl_seek, on_marks=self.on_tl_marks)
+        self.timeline.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 4))
+        self.lbl_tl_hint = ctk.CTkLabel(
+            tl_card, text="Clic: mover posición  ·  Arrastra las banderas IN / OUT\n"
+                          "Rueda: zoom  ·  Shift+rueda o clic derecho: desplazar\n"
+                          "Espacio: reproducir  ·  I / O: marcar  ·  Flechas: fotograma a fotograma",
+            font=F(10), text_color=C_DIM, justify="left", anchor="w")
+        self.lbl_tl_hint.grid(row=2, column=0, sticky="w", padx=14, pady=(0, 10))
+
+        mk = self.card(right, "Recorte")
+        mk.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        mk.grid_columnconfigure((0, 1), weight=1)
+        self.btn_set_in = self.btn(mk, "Marcar IN   [ I ]", self.set_mark_in, "secondary", height=32)
         self.btn_set_in.configure(fg_color="#1f6f3f", hover_color="#18552f")
-        self.btn_set_in.grid(row=0, column=0, padx=(0, 6))
-        self.btn_set_out = self.btn(ctrl, "Marcar OUT  [ O ]", self.set_mark_out, "secondary", width=128, height=30)
+        self.btn_set_in.grid(row=1, column=0, sticky="ew", padx=(14, 4), pady=4)
+        self.btn_set_out = self.btn(mk, "Marcar OUT   [ O ]", self.set_mark_out, "secondary", height=32)
         self.btn_set_out.configure(fg_color="#9a4a14", hover_color="#7a3a10")
-        self.btn_set_out.grid(row=0, column=1, padx=6)
-        self.btn_reset_trim = self.btn(ctrl, "Quitar recorte", self.reset_trim, "secondary", width=110, height=30)
-        self.btn_reset_trim.grid(row=0, column=2, padx=6)
-        self.lbl_trim_summary = ctk.CTkLabel(ctrl, text="Recorte: completo", font=F(12, True), text_color=C_TEXT)
-        self.lbl_trim_summary.grid(row=0, column=3, padx=12)
-        self.btn_zoom_out = self.btn(ctrl, "−", lambda: self.timeline.zoom(1.5), "secondary", width=32, height=30)
-        self.btn_zoom_in = self.btn(ctrl, "+", lambda: self.timeline.zoom(0.67), "secondary", width=32, height=30)
-        self.btn_fit = self.btn(ctrl, "Ajustar", lambda: self.timeline.fit(), "secondary", width=70, height=30)
-        self.btn_preview_frame2 = self.btn(ctrl, "Probar este fotograma", self.quick_preview, "blue", width=160,
-                                           height=30)
-        self.btn_apply_trim = self.btn(ctrl, "Aplicar y volver", self.apply_trim_and_switch, "primary", width=130,
-                                       height=30)
-        for i, w in enumerate((self.btn_zoom_out, self.btn_zoom_in, self.btn_fit, self.btn_preview_frame2,
-                               self.btn_apply_trim)):
-            w.grid(row=0, column=4 + i, padx=4)
+        self.btn_set_out.grid(row=1, column=1, sticky="ew", padx=(4, 14), pady=4)
+        self.btn_reset_trim = self.btn(mk, "Quitar recorte", self.reset_trim, "secondary", height=30)
+        self.btn_reset_trim.grid(row=2, column=0, columnspan=2, sticky="ew", padx=14, pady=(2, 4))
+        self.lbl_trim_summary = ctk.CTkLabel(mk, text="Recorte: completo", font=F(12, True), text_color=C_TEXT,
+                                             wraplength=470, justify="left", anchor="w")
+        self.lbl_trim_summary.grid(row=3, column=0, columnspan=2, sticky="w", padx=14, pady=(2, 10))
+
+        zm = self.card(right, "Vista del timeline")
+        zm.grid(row=2, column=0, sticky="ew", pady=(0, 8))
+        zm.grid_columnconfigure((0, 1, 2), weight=1)
+        self.btn_zoom_out = self.btn(zm, "−  Alejar", lambda: self.timeline.zoom(1.5), "secondary", height=30)
+        self.btn_zoom_in = self.btn(zm, "+  Acercar", lambda: self.timeline.zoom(0.67), "secondary", height=30)
+        self.btn_fit = self.btn(zm, "Ajustar", lambda: self.timeline.fit(), "secondary", height=30)
+        self.btn_zoom_out.grid(row=1, column=0, sticky="ew", padx=(14, 4), pady=(2, 10))
+        self.btn_zoom_in.grid(row=1, column=1, sticky="ew", padx=4, pady=(2, 10))
+        self.btn_fit.grid(row=1, column=2, sticky="ew", padx=(4, 14), pady=(2, 10))
+
+        act = self.card(right, "Acciones")
+        act.grid(row=3, column=0, sticky="ew")
+        act.grid_columnconfigure(0, weight=1)
+        self.btn_preview_frame2 = self.btn(act, "Probar este fotograma", self.quick_preview, "blue", height=34)
+        self.btn_preview_frame2.grid(row=1, column=0, sticky="ew", padx=14, pady=4)
+        self.btn_apply_trim = self.btn(act, "Aplicar recorte y volver a Render", self.apply_trim_and_switch,
+                                       "primary", height=38)
+        self.btn_apply_trim.grid(row=2, column=0, sticky="ew", padx=14, pady=(4, 12))
 
         self._locked += [self.btn_goto_in, self.btn_m1s, self.btn_m1f, self.btn_play, self.btn_p1f, self.btn_p1s,
                          self.btn_goto_out, self.btn_set_in, self.btn_set_out, self.btn_reset_trim,
@@ -2711,7 +2730,7 @@ class RTXVideoUpscalerApp(ctk.CTk):
         try:
             self.models.ensure(profile, scale)
             dn = DENOISE_LEVELS.get(q["denoise"])
-            src = cv2.fastNlMeansDenoisingColored(frame, None, dn[0], dn[1], 7, 21) if dn else frame
+            src = cv2.fastNlMeansDenoisingColored(frame, None, dn[0], dn[1], dn[2], dn[3]) if dn else frame
             t0 = time.time()
             out = self.models.enhance(src, ow, oh)
             post = PostProcessor(ow, oh, q["intensity"], q["sharp"], "Off", q["grain"])
