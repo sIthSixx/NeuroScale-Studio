@@ -1,0 +1,87 @@
+# Compila NeuroScale Studio en Windows y lo publica en Releases.
+#
+# - Al subir una etiqueta vX.Y (git tag v4.6 && git push origin v4.6) compila y
+#   adjunta NeuroScale_Studio_vX.Y.7z al Release de esa etiqueta (lo crea si no existe).
+# - "Run workflow" en la pestana Actions compila para probar, sin publicar nada.
+name: Compilar y publicar
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PIP_NO_CACHE_DIR: '1'
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Instalar dependencias (PyTorch CUDA, Real-ESRGAN, PyInstaller)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+          python tools/patch_basicsr.py
+          python -c "import torch, cv2, customtkinter, realesrgan; from basicsr.archs.rrdbnet_arch import RRDBNet; print('torch', torch.__version__)"
+
+      - name: Descargar modelos Real-ESRGAN
+        run: |
+          New-Item -ItemType Directory -Force weights | Out-Null
+          $gh = 'https://github.com/xinntao/Real-ESRGAN/releases/download'
+          curl.exe -L --fail -o weights/RealESRGAN_x4plus.pth "$gh/v0.1.0/RealESRGAN_x4plus.pth"
+          curl.exe -L --fail -o weights/RealESRGAN_x4plus_anime_6B.pth "$gh/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth"
+          $expected = @{ 'RealESRGAN_x4plus.pth' = 67040989; 'RealESRGAN_x4plus_anime_6B.pth' = 17938799 }
+          foreach ($k in $expected.Keys) {
+            $len = (Get-Item "weights/$k").Length
+            if ($len -ne $expected[$k]) { throw "$k mide $len bytes, se esperaban $($expected[$k])" }
+          }
+
+      - name: Descargar FFmpeg
+        run: |
+          curl.exe -L --fail -o ffmpeg.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_tmp
+          Copy-Item (Get-ChildItem ffmpeg_tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg.exe
+          Remove-Item ffmpeg.zip, ffmpeg_tmp -Recurse -Force
+          ./ffmpeg.exe -version | Select-Object -First 1
+
+      - name: Compilar
+        run: ./build.ps1
+
+      - name: Empaquetar
+        id: pack
+        run: |
+          $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "test-$($env:GITHUB_SHA.Substring(0,7))" }
+          $name = "NeuroScale_Studio_$ver.7z"
+          $dist = 'dist/NeuroScale_Studio'
+          $files = (Get-ChildItem $dist -Recurse -File | Measure-Object Length -Sum)
+          Write-Host ("Build: {0} archivos, {1:N0} MB" -f $files.Count, ($files.Sum / 1MB))
+          7z a -t7z -mx=5 -mmt=on -v1900m $name $dist | Select-Object -Last 3
+          if (Test-Path "$name.002") { throw 'El paquete supera 1.9 GB: revisar antes de publicar' }
+          Rename-Item "$name.001" $name
+          "name=$name" >> $env:GITHUB_OUTPUT
+          Get-Item $name | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB)}}
+
+      - name: Publicar en Releases
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "NeuroScale Studio $($tag.TrimStart('v'))" --generate-notes
+          }
+          gh release upload $tag "${{ steps.pack.outputs.name }}" --clobber

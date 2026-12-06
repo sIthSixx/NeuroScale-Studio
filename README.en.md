@@ -65,7 +65,7 @@ Created by **César Neftalí Ureña** — © 2026, free software under GPL v3. L
 
 1. Go to [**Releases**](../../releases) and download `NeuroScale_Studio_v4.5.7z` (~1.7 GB; ~5 GB unpacked because of the CUDA libraries).
 2. Extract it with [7-Zip](https://www.7-zip.org/).
-3. Open the extracted `RTX_AI_Video_Enhancer` folder and run `RTX_AI_Video_Enhancer.exe`.
+3. Open the extracted folder and run the `.exe` (`NeuroScale_Studio.exe`; in v4.5 it is called `RTX_AI_Video_Enhancer.exe`).
 
 > Always move or share the **whole folder**: the `.exe` needs the `_internal` subfolder (libraries, models and FFmpeg).
 
@@ -93,9 +93,20 @@ python neuroscale_studio.py
    ```
    Expected sizes: 67,040,989 and 17,938,799 bytes. A file of only a few bytes means the download failed.
 2. Copy `ffmpeg.exe` into the repository folder.
-3. With the virtual environment active: `pip install pyinstaller`, then `.\build.ps1`.
+3. With the virtual environment active: `pip install pyinstaller`, run `python tools\patch_basicsr.py` (fixes basicsr for current torchvision), then `.\build.ps1`.
 
-The result is in `dist\NeuroScale_Studio\`. The technical build notes (problems found and how they were fixed, in Spanish) are in [`docs/`](docs/).
+The result is in `dist\NeuroScale_Studio\`.
+
+### Automatic build on GitHub
+
+Pushing a version tag makes GitHub Actions build the app on Windows and publish `NeuroScale_Studio_vX.Y.7z` to Releases (it downloads PyTorch, the models and FFmpeg itself):
+
+```powershell
+git tag v4.6
+git push origin v4.6
+```
+
+**Actions → Compilar y publicar → Run workflow** runs a test build without publishing anything. The technical build notes (problems found and how they were fixed, in Spanish) are in [`docs/`](docs/).
 
 ## Troubleshooting
 
