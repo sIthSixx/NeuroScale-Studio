@@ -17,7 +17,7 @@
 ---
 
 NeuroScale Studio es una aplicación de escritorio para **editores de video** que necesitan rescatar material en baja resolución. Usa los modelos **Real-ESRGAN** sobre la GPU (PyTorch + CUDA) para reconstruir detalle fotograma a fotograma y codifica el resultado con **FFmpeg NVENC**, conservando el audio y el color correcto.
-Creado por **César Neftalí Ureña** — © 2026, software libre bajo GPL v3. Sello: Vibe Code Lab.
+Creado por **César Neftalí Ureña** — © 2026, software libre bajo GPL v3. Sello: Kimera Studio.
 
 > Nació como *RTX AI Video Enhancer Pro*; algunas ventanas del programa todavía muestran ese nombre.
 
