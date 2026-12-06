@@ -10,6 +10,8 @@
 ![NVIDIA CUDA](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?logo=nvidia&logoColor=white)
 ![Real-ESRGAN](https://img.shields.io/badge/motor-Real--ESRGAN-14b8a6)
 
+**Español** · [English](README.en.md)
+
 </div>
 
 ---
@@ -114,7 +116,11 @@ El resultado queda en `dist\NeuroScale_Studio\`. La documentación técnica de c
 | 4.0 Studio Suite | Rediseño completo: salida por objetivo (1080p/2K/4K), FFmpeg NVENC, cadena de calidad, seguridad de GPU, timeline con forma de onda. |
 | 4.5 | Compilación final publicada en Releases. |
 
-Cada versión está en el historial de commits del repositorio.
+Cada versión del código tiene su etiqueta (`v0.1-alfa`, `v3.5`, `v4.0-demo`, `v4.0`): en GitHub, abre el selector de rama, elige la pestaña **Tags** y verás el código tal como era en esa versión. La compilación lista para usar está en [Releases](../../releases).
+
+## Colaborar
+
+Los *issues* y *pull requests* son bienvenidos, en español o en inglés. Si reportas un error, indica tu GPU, la versión del driver y los pasos para reproducirlo, y adjunta `rtx_enhancer_error.log` si existe.
 
 ## Créditos
 
