@@ -1,0 +1,12 @@
+# NeuroScale Studio - dependencias (Python 3.13, Windows, GPU NVIDIA)
+# Instalar con:  pip install -r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cu118
+
+torch==2.7.1+cu118
+torchvision==0.22.1+cu118
+basicsr==1.4.2
+realesrgan==0.3.0
+customtkinter==6.0.0
+opencv-python
+numpy
+tqdm

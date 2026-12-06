@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Binarios grandes: se distribuyen en GitHub Releases, no en el codigo
+ffmpeg.exe
+ffmpeg
+weights/
+*.pth
+*.exe
+*.7z
+*.7z.*
+*.zip
+
+# Videos de prueba y salidas
+*.mp4
+*.mkv
+*.mov
+*.avi
+*_temp_render.*
+
+# Sistema
+Thumbs.db
+desktop.ini
