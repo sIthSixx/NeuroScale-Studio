@@ -76,9 +76,11 @@ git clone https://github.com/sIthSixx/NeuroScale-Studio.git
 cd NeuroScale-Studio
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\tools\install_deps.ps1
 python neuroscale_studio.py
 ```
+
+`install_deps.ps1` installs PyTorch with CUDA and patches `basicsr` (its installer does not work as-is on Python 3.13).
 
 - **FFmpeg:** put `ffmpeg.exe` next to `neuroscale_studio.py` or have it on your `PATH`.
 - **Models:** in development mode they download automatically the first time from the official Real-ESRGAN releases.
@@ -93,7 +95,7 @@ python neuroscale_studio.py
    ```
    Expected sizes: 67,040,989 and 17,938,799 bytes. A file of only a few bytes means the download failed.
 2. Copy `ffmpeg.exe` into the repository folder.
-3. With the virtual environment active: `pip install pyinstaller`, run `python tools\patch_basicsr.py` (fixes basicsr for current torchvision), then `.\build.ps1`.
+3. With the virtual environment active: `.\tools\install_deps.ps1 -Build` (adds PyInstaller), then `.\build.ps1`.
 
 The result is in `dist\NeuroScale_Studio\`.
 

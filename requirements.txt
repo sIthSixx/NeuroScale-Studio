@@ -1,5 +1,7 @@
 # NeuroScale Studio - dependencias (Python 3.13, Windows, GPU NVIDIA)
-# Instalar con:  pip install -r requirements.txt
+# Instalar con:  .\tools\install_deps.ps1
+# (instala PyTorch CUDA y basicsr, que en Python 3.13 necesita una correccion,
+#  y despues este archivo)
 --extra-index-url https://download.pytorch.org/whl/cu118
 
 torch==2.7.1+cu118
