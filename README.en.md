@@ -138,6 +138,6 @@ Released under the **GNU General Public License v3.0**. You may use, study, modi
 
 ## Author
 
-**César Neftalí Ureña**, video editor and VFX artist · Vibe Code Lab · [@sIthSixx](https://github.com/sIthSixx)
+**César Neftalí Ureña**, video editor and VFX artist · Kimera Studio · [@sIthSixx](https://github.com/sIthSixx)
 
 Copyright © 2026 César Neftalí Ureña.
