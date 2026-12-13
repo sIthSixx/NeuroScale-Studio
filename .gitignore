@@ -30,3 +30,10 @@ weights/
 # Sistema
 Thumbs.db
 desktop.ini
+
+# Modelos ONNX generados por tools/export_onnx.py
+models/
+*.onnx
+
+# Instalador
+Output/
