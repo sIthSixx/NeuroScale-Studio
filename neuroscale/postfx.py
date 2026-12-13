@@ -51,12 +51,9 @@ class PostProcessor:
         d = cv2.absdiff(small, self.prev_small).max(axis=2)
         d = cv2.GaussianBlur(d, (5, 5), 0).astype(np.float32)
         m = np.clip((t1 - d) / float(t1 - t0), 0.0, 1.0)
-        m = cv2.resize(m, (self.w, self.h), interpolation=cv2.INTER_LINEAR) * alpha
-        m3 = cv2.merge([m, m, m])
-        # res = cur + (prev - cur) * m, todo en OpenCV (mucho más rápido que por franjas en NumPy)
-        res = cv2.addWeighted(cur.astype(np.float32), 1.0, cv2.multiply(
-            cv2.subtract(self.prev.astype(np.float32), cur.astype(np.float32)), m3), 1.0, 0.5)
-        res = np.clip(res, 0, 255).astype(np.uint8)
+        m = cv2.resize(m * alpha, (self.w, self.h), interpolation=cv2.INTER_LINEAR)
+        # res = prev * m + cur * (1 - m): mezcla por píxel en OpenCV (multihilo, sin pasar a float)
+        res = cv2.blendLinear(self.prev, cur, m, 1.0 - m)
         self.prev_small = cv2.resize(res, (sw, sh), interpolation=cv2.INTER_AREA)
         return res
 

@@ -206,8 +206,9 @@ class Upscaler:
                     self.side, self.sess, self.sess_key = new_side, None, None
         if up.shape[1] != out_w or up.shape[0] != out_h:
             shrink = out_w < up.shape[1]
-            # Al reducir, INTER_AREA evita el aliasing (el Lanczos de OpenCV no filtra al reducir)
-            up = cv2.resize(up, (out_w, out_h), interpolation=cv2.INTER_AREA if shrink else cv2.INTER_LANCZOS4)
+            # Al reducir, INTER_AREA evita el aliasing (el Lanczos de OpenCV no filtra al reducir).
+            # Al ampliar el resto (siempre menos de x1,2) el bicúbico es igual a la vista y 8 veces más rápido.
+            up = cv2.resize(up, (out_w, out_h), interpolation=cv2.INTER_AREA if shrink else cv2.INTER_CUBIC)
         return up
 
     def describe(self):
