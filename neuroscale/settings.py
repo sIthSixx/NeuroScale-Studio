@@ -64,6 +64,10 @@ def _import_old(cfg):
     for k in ("intensity", "sharp", "grain", "temp_limit"):
         if isinstance(d.get(k), int):
             cfg[k] = d[k]
+    cfg["power"] = {"Eco": "eco", "Equilibrado": "equilibrado", "Máximo": "maximo"}.get(d.get("power"), cfg["power"])
+    cfg["quality"] = {"Equilibrada": "normal", "Alta": "alta", "Máxima": "maxima"}.get(d.get("quality"), cfg["quality"])
+    if str(d.get("encoder", "")).startswith("NVENC HEVC"):
+        cfg["format"] = "mp4_hevc"
     if isinstance(d.get("audio"), bool):
         cfg["audio"] = d["audio"]
     cfg["preset"] = {"Fiel": "fiel", "Balance": "balance", "Detalle": "detalle"}.get(d.get("preset"), "manual")

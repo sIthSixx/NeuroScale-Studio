@@ -1,0 +1,7 @@
+# Solo para compilar: convertir los modelos a ONNX y crear el ejecutable.
+# PyTorch se usa una vez para la conversión; el programa final no lo incluye.
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+torch==2.7.1
+onnx
+pyinstaller

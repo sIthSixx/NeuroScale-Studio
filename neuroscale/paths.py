@@ -46,9 +46,10 @@ def model_path(file_name):
 
 
 def find_ffmpeg(name="ffmpeg"):
+    """FFmpeg incluido con el programa (carpeta «ffmpeg»); en desarrollo, el del sistema."""
     exe = name + ".exe" if os.name == "nt" else name
     for base in (app_dir(), bundle_dir()):
-        p = os.path.join(base, exe)
-        if os.path.isfile(p):
-            return p
+        for p in (os.path.join(base, "ffmpeg", exe), os.path.join(base, exe)):
+            if os.path.isfile(p):
+                return p
     return shutil.which(name)

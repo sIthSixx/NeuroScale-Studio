@@ -26,6 +26,9 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("KimeraStudio.NeuroScaleStudio")
     except Exception:
         pass
+    if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
+        from neuroscale import selftest
+        sys.exit(selftest.run(sys.argv[2] if len(sys.argv) > 2 else None))
     from neuroscale.ui.app import App
     files = [a for a in sys.argv[1:] if os.path.isfile(a)]
     App(files).mainloop()

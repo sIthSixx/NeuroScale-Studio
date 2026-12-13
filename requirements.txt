@@ -1,14 +1,7 @@
-# NeuroScale Studio - dependencias (Python 3.13, Windows, GPU NVIDIA)
-# Instalar con:  .\tools\install_deps.ps1
-# (instala PyTorch CUDA y basicsr, que en Python 3.13 necesita una correccion,
-#  y despues este archivo)
---extra-index-url https://download.pytorch.org/whl/cu118
-
-torch==2.7.1+cu118
-torchvision==0.22.1+cu118
-basicsr==1.4.2
-realesrgan==0.3.0
-customtkinter==6.0.0
-opencv-python
+# NeuroScale Studio - dependencias del programa (Python 3.13, Windows)
+# La IA usa ONNX Runtime con DirectML: funciona en tarjetas NVIDIA, AMD e Intel.
+onnxruntime-directml==1.24.4
 numpy
-tqdm
+opencv-python
+customtkinter==6.0.0
+pillow

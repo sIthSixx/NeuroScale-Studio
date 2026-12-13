@@ -152,7 +152,6 @@ class Wrapped(nn.Module):
 
 def export(name, weights_dir, out_dir):
     import onnx
-    from onnx import numpy_helper  # noqa: F401  (comprueba que onnx esté completo)
     net = Wrapped(load(name, weights_dir)).eval()
     dummy = torch.randint(0, 255, (1, 64, 64, 3), dtype=torch.uint8)
     axes = {"input": {0: "batch", 1: "height", 2: "width"}, "output": {0: "batch", 1: "oheight", 2: "owidth"}}
@@ -171,7 +170,7 @@ def _to_fp16(src, dst):
     """Convierte pesos y cálculo a float16 manteniendo el grafo (entrada/salida float16)."""
     import numpy as np
     import onnx
-    from onnx import helper, numpy_helper, TensorProto
+    from onnx import numpy_helper, TensorProto
     m = onnx.load(src)
     g = m.graph
     for init in g.initializer:
